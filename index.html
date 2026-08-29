@@ -1,0 +1,527 @@
+   <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CyberRun — 100-Cell Cybersecurity Snakes & Ladders | MSIL</title>
+  <meta name="description" content="CyberRun: a 10×10 board cybersecurity awareness Snakes & Ladders. Collect Good Practices for Ladders, Bad Practices trigger Snakes. Reach Cell 100 to win." />
+  <meta name="theme-color" content="#050a12" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="config.js"></script>
+</head>
+<body>
+
+<!-- ============================================================
+     LOADING OVERLAY
+     ============================================================ -->
+<div id="loading-overlay" class="screen active" role="dialog" aria-label="Loading CyberRun">
+  <div class="loading-box">
+    <div class="loading-shield">🛡️</div>
+    <div class="loading-title">INITIALIZING CYBERRUN...</div>
+    <div class="loading-bar"><div class="loading-bar-fill" id="loading-bar-fill"></div></div>
+    <div class="loading-ready" id="loading-ready">
+      <div class="loading-ready-text">SYSTEM READY</div>
+      <button class="btn btn-primary btn-glow" onclick="CyberRun.enterMenu()">▶ PLAY</button>
+    </div>
+  </div>
+</div>
+
+<div id="landing-screen" class="screen">
+  <canvas id="menu-canvas" aria-hidden="true"></canvas>
+  <div class="landing-grid"></div>
+  <div class="landing-glow"></div>
+  <div class="landing-content">
+    <div class="msil-badge">MARUTI SUZUKI INDIA LIMITED</div>
+    <div class="cyber-shield" role="img" aria-label="Security shield">🛡️</div>
+    <h1 class="landing-title">CYBERRUN</h1>
+    <p class="landing-subtitle">CYBERSECURITY SNAKES &amp; LADDERS</p>
+    <p class="landing-tagline">DETECT. DEFEND. CLIMB. SURVIVE.</p>
+    <div class="landing-stats" aria-label="Game facts">
+      <div class="stat-pill"><span aria-hidden="true">🪜</span> 17 Good Practices</div>
+      <div class="stat-pill"><span aria-hidden="true">🐍</span> 16 Bad Practices</div>
+      <div class="stat-pill"><span aria-hidden="true">🎲</span> 100 Cells</div>
+    </div>
+    <div class="name-input-group">
+      <label for="player-name-input">YOUR NAME</label>
+      <input type="text" id="player-name-input" placeholder="Enter your name..." maxlength="24" autocomplete="off" aria-label="Your name" />
+    </div>
+    <div class="menu-buttons">
+      <button class="btn btn-primary btn-glow menu-btn" id="start-btn" onclick="CyberRun.showModeSelect()" aria-label="Play Game">▶ PLAY GAME</button>
+      <button class="btn btn-secondary menu-btn" onclick="CyberRun.showScreen('howto')" aria-label="How to Play">📖 HOW TO PLAY</button>
+      <button class="btn btn-secondary menu-btn" onclick="CyberRun.showScreen('settings')" aria-label="Settings">⚙ SETTINGS</button>
+      <button class="btn btn-secondary menu-btn" onclick="CyberRun.showScreen('about')" aria-label="About CyberRun">ℹ ABOUT</button>
+    </div>
+    <button class="btn btn-ghost menu-btn fullscreen-btn" onclick="CyberRun.toggleFullscreen()" aria-label="Toggle fullscreen">⛶ FULLSCREEN</button>
+    <p class="landing-hint">Roll the dice · Collect Good Practices · Climb ladders · Avoid snakes</p>
+  </div>
+</div>
+
+<div id="continue-overlay" class="screen" role="dialog" aria-modal="true" aria-label="Continue previous game">
+  <div class="modal-card">
+    <div class="modal-shield" aria-hidden="true">💾</div>
+    <div class="modal-title">CONTINUE PREVIOUS GAME?</div>
+    <div class="modal-text">An unfinished game was found at <b id="continue-cell">Cell 1</b>. Continue where you left off or start a new game?</div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-glow" onclick="CyberRun.resumeGame()">▶ CONTINUE</button>
+      <button class="btn btn-secondary" onclick="CyberRun.newGameFromContinue()">🆕 NEW GAME</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MINI TUTORIAL (START FLOW)
+     ============================================================ -->
+<div id="tutorial-overlay" class="screen" role="dialog" aria-modal="true" aria-label="Tutorial">
+  <div class="tutorial-grid-bg"></div>
+  <div class="tutorial-card">
+    <div class="tutorial-shield" aria-hidden="true">🛡️</div>
+    <div class="tutorial-title">CYBERRUN</div>
+    <div class="tutorial-meta">100 CELLS · RANDOM LADDERS & SNAKES · ACCEPT / REJECT QUESTIONS</div>
+    <div class="tutorial-rule good"><span aria-hidden="true">🪜</span> LADDERS — CLIMB UP</div>
+    <div class="tutorial-rule bad"><span aria-hidden="true">🐍</span> SNAKES — SLIDE DOWN</div>
+    <div class="tutorial-rule"><span aria-hidden="true">🎲</span> ROLL DICE → MOVE</div>
+    <div class="tutorial-rule"><span aria-hidden="true">🏁</span> REACH 100 → WIN</div>
+    <div class="tutorial-actions">
+      <button class="btn btn-primary btn-glow" onclick="CyberRun.begin()">🚀 START GAME</button>
+      <button class="btn btn-secondary" onclick="CyberRun.begin()">⏭ SKIP TUTORIAL</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     GAME SCREEN
+     ============================================================ -->
+<div id="game-screen" class="screen">
+
+  <!-- TOP HUD -->
+  <div id="top-hud">
+    <div class="hud-player-info">
+      <span class="hud-avatar" aria-hidden="true">🧑‍💻</span>
+      <span class="hud-player-name" id="hud-name">PLAYER</span>
+      <div class="hud-cell">Cell <b id="hud-cell">1</b>/100</div>
+    </div>
+
+    <div class="hud-logo">CYBER<span style="color:#00ff88">RUN</span></div>
+
+    <div class="hud-controls">
+      <button class="hud-icon-btn" id="mute-btn" onclick="CyberRun.toggleMute()" title="Toggle Sound (M)" aria-label="Toggle sound">🔊</button>
+      <button class="hud-icon-btn" id="fullscreen-btn" onclick="CyberRun.toggleFullscreen()" title="Fullscreen" aria-label="Toggle fullscreen">⛶</button>
+      <button class="hud-icon-btn" id="menu-btn" onclick="CyberRun.openGameMenu()" title="Menu" aria-label="Open game menu">☰</button>
+    </div>
+  </div>
+
+  <!-- SECOND HUD ROW -->
+  <div id="hud-row-2">
+    <div class="hud-score-block">
+      <span class="hud-score-label">CYBER SCORE</span>
+      <span class="hud-score-value" id="hud-score">100</span>
+    </div>
+
+    <div class="hud-cell-block">
+      <span class="hud-score-label">CELL</span>
+      <span class="hud-cell-now" id="hud-cell-2">1 / 100</span>
+    </div>
+
+    <div class="hud-counter good">
+      <span class="cnt-icon" aria-hidden="true">🪜</span>
+      <span class="cnt-val" id="hud-ladders">0</span>
+      <span class="cnt-lbl">LADDERS</span>
+    </div>
+    <div class="hud-counter bad">
+      <span class="cnt-icon" aria-hidden="true">🐍</span>
+      <span class="cnt-val" id="hud-snakes">0</span>
+      <span class="cnt-lbl">SNAKES</span>
+    </div>
+  </div>
+
+  <!-- MAIN LAYOUT -->
+  <div id="game-layout">
+    <div id="board-panel">
+      <canvas id="board-canvas"></canvas>
+      <canvas id="board-overlay"></canvas>
+    </div>
+
+    <div id="side-panel">
+      <div id="dice-section">
+        <div class="dice-label">DICE ROLL</div>
+        <div id="dice-display" aria-hidden="true">⚀</div>
+        <div class="dice-result-num" id="dice-num">-</div>
+        <button class="btn btn-primary" id="roll-btn" onclick="CyberRun.rollDiceEnhanced()" aria-label="Roll dice">
+          🎲 ROLL DICE
+        </button>
+        <div class="dice-status" id="dice-status">Roll to begin your journey</div>
+      </div>
+
+      <div id="event-panel">
+        <div class="event-panel-label">CURRENT EVENT</div>
+        <div class="event-display" id="event-display">
+          <div style="color:var(--text-muted);font-size:11px;">No event yet</div>
+        </div>
+      </div>
+
+      <div id="game-log">
+        <div class="log-label">GAME LOG</div>
+        <div id="log-list"></div>
+      </div>
+
+      <div id="legend-section">
+        <div class="legend-label">LEGEND</div>
+        <div class="legend-items">
+          <div class="legend-item"><span class="legend-dot good" aria-hidden="true"></span><b style="color:var(--green-bright);font-weight:600;">Ladder</b> — Go Up</div>
+          <div class="legend-item"><span class="legend-dot bad" aria-hidden="true"></span><b style="color:var(--red-bright);font-weight:600;">Snake</b> — Go Down</div>
+          <div class="legend-item"><span class="legend-dot normal" aria-hidden="true"></span>Normal Cell</div>
+          <div class="legend-item"><span class="legend-dot start" aria-hidden="true"></span>Start / Finish</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="game-menu-overlay" class="screen" role="dialog" aria-modal="true" aria-label="Game menu">
+  <div class="modal-card">
+    <div class="modal-shield" aria-hidden="true">☰</div>
+    <div class="modal-title">GAME MENU</div>
+    <div class="modal-menu-actions">
+      <button class="btn btn-primary btn-glow" onclick="CyberRun.closeGameMenu()">▶ RESUME</button>
+      <button class="btn btn-secondary" onclick="CyberRun.requestRestart()">🔄 RESTART</button>
+      <button class="btn btn-secondary" onclick="CyberRun.showScreen('settings')">⚙ SETTINGS</button>
+      <button class="btn btn-secondary" onclick="CyberRun.requestMainMenu()">🏠 MAIN MENU</button>
+    </div>
+  </div>
+</div>
+
+<div id="confirm-overlay" class="screen" role="dialog" aria-modal="true" aria-label="Confirmation">
+  <div class="modal-card">
+    <div class="modal-shield" id="confirm-icon" aria-hidden="true">❓</div>
+    <div class="modal-title" id="confirm-title">ARE YOU SURE?</div>
+    <div class="modal-text" id="confirm-text">This action cannot be undone.</div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="confirm-no">CANCEL</button>
+      <button class="btn btn-primary" id="confirm-yes">CONFIRM</button>
+    </div>
+  </div>
+</div>
+
+<div id="pause-overlay" class="screen" role="dialog" aria-modal="true" aria-label="Game paused">
+  <div class="pause-card">
+    <div class="pause-shield" aria-hidden="true">⏸</div>
+    <div class="pause-title">GAME PAUSED</div>
+    <div class="pause-tip">Press <b>ESC</b> to resume</div>
+    <button class="btn btn-primary btn-glow" onclick="CyberRun.resume()">▶ RESUME</button>
+    <button class="btn btn-secondary" onclick="CyberRun.openGameMenu()">☰ GAME MENU</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     HOW TO PLAY SCREEN
+     ============================================================ -->
+<div id="howto-screen" class="screen">
+  <div class="sub-screen-card">
+    <div class="sub-title">📖 HOW TO PLAY</div>
+    <div class="howto-steps">
+      <div class="howto-step"><span class="howto-num">1</span> Roll the dice.</div>
+      <div class="howto-step"><span class="howto-num">2</span> Move across the 100-cell board.</div>
+      <div class="howto-step"><span class="howto-num">3</span> Collect Good Practices.</div>
+      <div class="howto-step"><span class="howto-num">4</span> Good Practices activate Ladders.</div>
+      <div class="howto-step"><span class="howto-num">5</span> Bad Practices activate Snakes.</div>
+      <div class="howto-step"><span class="howto-num">6</span> Reach Cell 100 to win.</div>
+    </div>
+
+    <div class="howto-diagram">
+      <div class="howto-col good">
+        <div class="howto-flow-title">GOOD</div>
+        <div class="howto-flow"><span aria-hidden="true">🟢</span> COLLECT</div>
+        <div class="howto-arrow" aria-hidden="true">▼</div>
+        <div class="howto-flow"><span aria-hidden="true">🪜</span> LADDER</div>
+        <div class="howto-arrow" aria-hidden="true">▼</div>
+        <div class="howto-flow"><span aria-hidden="true">⬆️</span> MOVE UP</div>
+      </div>
+      <div class="howto-col bad">
+        <div class="howto-flow-title">BAD</div>
+        <div class="howto-flow"><span aria-hidden="true">🔴</span> COLLECT</div>
+        <div class="howto-arrow" aria-hidden="true">▼</div>
+        <div class="howto-flow"><span aria-hidden="true">🐍</span> SNAKE</div>
+        <div class="howto-arrow" aria-hidden="true">▼</div>
+        <div class="howto-flow"><span aria-hidden="true">⬇️</span> MOVE DOWN</div>
+      </div>
+    </div>
+
+    <div class="howto-final">
+      REACH CELL 100<br />
+      = <b>CYBER SECURITY CHAMPION</b>
+    </div>
+
+    <div class="howto-controls">
+      <div class="howto-controls-title">CONTROLS</div>
+      <div class="howto-kbd"><span class="kbd">SPACE</span> / <span class="kbd">ENTER</span> Roll Dice</div>
+      <div class="howto-kbd"><span class="kbd">ESC</span> Pause / Resume</div>
+      <div class="howto-kbd"><span class="kbd">M</span> Toggle Sound</div>
+      <div class="howto-kbd"><span class="kbd">R</span> Restart</div>
+    </div>
+
+    <button class="btn btn-secondary" onclick="CyberRun.backToMenu()">← BACK</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     SETTINGS SCREEN
+     ============================================================ -->
+<div id="settings-screen" class="screen">
+  <div class="sub-screen-card">
+    <div class="sub-title">⚙ SETTINGS</div>
+
+    <div class="setting-row">
+      <div class="setting-info"><div class="setting-name">SOUND</div><div class="setting-desc">Master audio on / off</div></div>
+      <button class="toggle" id="set-sound" data-key="soundEnabled" onclick="CyberRun.toggleSetting('soundEnabled')" role="switch" aria-label="Sound">ON</button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-info"><div class="setting-name">MUSIC</div><div class="setting-desc">Ambient audio</div></div>
+      <button class="toggle" id="set-music" data-key="musicEnabled" onclick="CyberRun.toggleSetting('musicEnabled')" role="switch" aria-label="Music">ON</button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-info"><div class="setting-name">SFX</div><div class="setting-desc">Sound effects</div></div>
+      <button class="toggle" id="set-sfx" data-key="sfxEnabled" onclick="CyberRun.toggleSetting('sfxEnabled')" role="switch" aria-label="Sound effects">ON</button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-info"><div class="setting-name">ANIMATION</div><div class="setting-desc">Full or reduced motion</div></div>
+      <button class="toggle" id="set-animation" data-key="animation" onclick="CyberRun.toggleSetting('animation')" role="switch" aria-label="Animation">FULL</button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-info"><div class="setting-name">SCREEN SHAKE</div><div class="setting-desc">Subtle shake on events</div></div>
+      <button class="toggle" id="set-shake" data-key="screenShake" onclick="CyberRun.toggleSetting('screenShake')" role="switch" aria-label="Screen shake">ON</button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-info"><div class="setting-name">SHOW EVENT LABELS</div><div class="setting-desc">Text labels on event cells</div></div>
+      <button class="toggle" id="set-labels" data-key="showEventLabels" onclick="CyberRun.toggleSetting('showEventLabels')" role="switch" aria-label="Show event labels">ON</button>
+    </div>
+
+    <button class="btn btn-secondary" onclick="CyberRun.resetSettings()">↺ RESET SETTINGS</button>
+    <button class="btn btn-secondary" onclick="CyberRun.backToMenu()">← BACK</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     ABOUT SCREEN
+     ============================================================ -->
+<div id="about-screen" class="screen">
+  <div class="sub-screen-card">
+    <div class="about-shield" aria-hidden="true">🛡️</div>
+    <div class="about-title">ABOUT CYBERRUN</div>
+    <div class="about-subtitle">CYBERSECURITY AWARENESS GAME</div>
+    <p class="about-text">CyberRun is a cybersecurity awareness game built around a 100-cell Snakes &amp; Ladders experience.</p>
+    <div class="about-core">
+      <div class="about-core-item good">GOOD CYBERSECURITY PRACTICES<br /><b>→ LADDERS</b></div>
+      <div class="about-core-item bad">BAD CYBERSECURITY PRACTICES<br /><b>→ SNAKES</b></div>
+    </div>
+    <div class="about-goal">GOAL: <b>REACH CELL 100</b></div>
+    <div class="about-version">VERSION 1.0</div>
+    <button class="btn btn-secondary" onclick="CyberRun.backToMenu()">← BACK</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     RESULTS SCREEN
+     ============================================================ -->
+<div id="results-screen" class="screen">
+  <canvas id="results-canvas" aria-hidden="true"></canvas>
+  <div class="results-grid-bg"></div>
+  <div class="results-content">
+    <div class="results-trophy" id="res-trophy" aria-hidden="true">🏆</div>
+    <div class="results-rating-badge" id="res-rating">CYBER SECURITY CHAMPION</div>
+    <div class="results-player" id="res-player">PLAYER</div>
+    <div class="results-tagline" id="res-tagline">Outstanding cybersecurity awareness!</div>
+
+    <div class="results-final-score">
+      <div class="rfs-label">FINAL CYBER SCORE</div>
+      <div class="rfs-value" id="res-score">100</div>
+    </div>
+
+    <div class="results-stats">
+      <div class="rstat green"><span class="rst-icon" aria-hidden="true">🟢</span><span class="rst-val" id="res-good">0</span><span class="rst-lbl">Good Practices</span></div>
+      <div class="rstat red"><span class="rst-icon" aria-hidden="true">🔴</span><span class="rst-val" id="res-bad">0</span><span class="rst-lbl">Bad Practices</span></div>
+      <div class="rstat green"><span class="rst-icon" aria-hidden="true">🪜</span><span class="rst-val" id="res-ladders">0</span><span class="rst-lbl">Ladders Activated</span></div>
+      <div class="rstat red"><span class="rst-icon" aria-hidden="true">🐍</span><span class="rst-val" id="res-snakes">0</span><span class="rst-lbl">Snakes Activated</span></div>
+      <div class="rstat blue"><span class="rst-icon" aria-hidden="true">🎲</span><span class="rst-val" id="res-moves">0</span><span class="rst-lbl">Total Rolls</span></div>
+      <div class="rstat gold"><span class="rst-icon" aria-hidden="true">🪜</span><span class="rst-val" id="res-cells">0</span><span class="rst-lbl">Total Moves</span></div>
+      <div class="rstat gold"><span class="rst-icon" aria-hidden="true">⭐</span><span class="rst-val" id="res-max">100</span><span class="rst-lbl">Board Size</span></div>
+    </div>
+
+    <div class="results-actions">
+      <button class="btn btn-primary btn-glow" onclick="CyberRun.restart()">🔄 PLAY AGAIN</button>
+      <button class="btn btn-secondary" onclick="CyberRun.backToMenu()">🏠 MAIN MENU</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     ERROR SCREEN
+     ============================================================ -->
+<div id="error-screen" class="screen">
+  <div class="sub-screen-card">
+    <div class="error-icon" aria-hidden="true">⚠️</div>
+    <div class="sub-title">CYBERRUN SYSTEM ERROR</div>
+    <div class="modal-text">Something went wrong.</div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="CyberRun.recover()">↺ TRY AGAIN</button>
+      <button class="btn btn-secondary" onclick="CyberRun.backToMenu()">🏠 RETURN TO MENU</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MODE SELECT OVERLAY
+     ============================================================ -->
+<div id="mode-select-overlay" class="screen" role="dialog" aria-modal="true" aria-label="Select Game Mode">
+  <div class="modal-card">
+    <div class="modal-shield" aria-hidden="true">🛡️</div>
+    <div class="modal-title">SELECT MODE</div>
+    <div class="modal-text">Choose how you want to play CyberRun</div>
+    <div class="modal-menu-actions">
+      <button class="btn btn-primary btn-glow" onclick="CyberRun.startSinglePlayer()">👤 SINGLE PLAYER</button>
+      <button class="btn btn-primary" style="background:linear-gradient(135deg,#005533,#00aa66);border-color:#00cc66;box-shadow:0 4px 20px rgba(0,204,102,0.4);" onclick="CyberRun.showMultiplayerOptions()">🌐 MULTIPLAYER (1-4 Players)</button>
+      <button class="btn btn-secondary" onclick="CyberRun.closeModeSelect()">← BACK</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MULTIPLAYER OPTIONS OVERLAY
+     ============================================================ -->
+<div id="multiplayer-options-overlay" class="screen" role="dialog" aria-modal="true" aria-label="Multiplayer Options">
+  <div class="modal-card">
+    <div class="modal-shield" aria-hidden="true">🌐</div>
+    <div class="modal-title">MULTIPLAYER</div>
+    <div class="modal-text">Create a new game room or join an existing one</div>
+    <div class="name-input-group" style="width:100%;">
+      <label for="mp-name-input">YOUR NAME</label>
+      <input type="text" id="mp-name-input" placeholder="Enter your name..." maxlength="16" autocomplete="off" aria-label="Your name" />
+    </div>
+    <div class="modal-menu-actions">
+      <button class="btn btn-primary btn-glow" onclick="CyberRun.createRoom()">🏠 CREATE GAME</button>
+      <button class="btn btn-primary" style="background:linear-gradient(135deg,#553300,#aa6600);border-color:#cc8800;box-shadow:0 4px 20px rgba(204,136,0,0.4);" onclick="CyberRun.showJoinRoom()">🔗 JOIN GAME</button>
+      <button class="btn btn-secondary" onclick="CyberRun.closeMultiplayerOptions()">← BACK</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     JOIN ROOM OVERLAY
+     ============================================================ -->
+<div id="join-room-overlay" class="screen" role="dialog" aria-modal="true" aria-label="Join Game Room">
+  <div class="modal-card">
+    <div class="modal-shield" aria-hidden="true">🔗</div>
+    <div class="modal-title">JOIN GAME</div>
+    <div class="modal-text">Enter the game code shared by the host</div>
+    <div class="name-input-group" style="width:100%;">
+      <label for="room-code-input">GAME CODE</label>
+      <input type="text" id="room-code-input" placeholder="e.g. CYB7X2" maxlength="6" autocomplete="off" aria-label="Game code" style="text-transform:uppercase;letter-spacing:6px;font-family:var(--font-head);font-size:20px;font-weight:900;" />
+    </div>
+    <div class="modal-menu-actions">
+      <button class="btn btn-primary btn-glow" onclick="CyberRun.joinRoom()">🎮 JOIN</button>
+      <button class="btn btn-secondary" onclick="CyberRun.closeJoinRoom()">← BACK</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     LOBBY SCREEN
+     ============================================================ -->
+<div id="lobby-screen" class="screen">
+  <div class="lobby-bg"></div>
+  <div class="lobby-content">
+    <div class="msil-badge">MARUTI SUZUKI INDIA LIMITED</div>
+    <div class="lobby-shield" aria-hidden="true">🛡️</div>
+    <h1 class="lobby-title">CYBERRUN</h1>
+    <div class="lobby-room-code">
+      <span class="lobby-room-label">GAME ROOM</span>
+      <span class="lobby-room-value" id="lobby-room-code">------</span>
+      <button class="btn btn-ghost" style="padding:6px 12px;font-size:10px;" onclick="CyberRun.copyRoomCode()" aria-label="Copy room code">📋 COPY</button>
+    </div>
+    <div class="lobby-players" id="lobby-players">
+      <!-- Filled dynamically -->
+    </div>
+    <div class="lobby-status" id="lobby-status">Waiting for players...</div>
+    <div class="lobby-actions">
+      <button class="btn btn-primary btn-glow" id="lobby-start-btn" onclick="CyberRun.startMultiplayerGame()" aria-label="Start Game">🚀 START GAME</button>
+      <button class="btn btn-secondary" onclick="CyberRun.leaveRoom()" aria-label="Leave Room">🚪 LEAVE ROOM</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     QUESTION OVERLAY (ACCEPT / REJECT)
+     ============================================================ -->
+<div id="question-overlay" class="screen" role="dialog" aria-modal="true" aria-label="Cybersecurity Question">
+  <div class="q-backdrop"></div>
+  <div class="question-card">
+    <div class="q-header">
+      <div class="q-header-left">
+        <span class="q-element-type ladder">🪜 LADDER</span>
+        <span class="q-practice-type good">🟢 GOOD PRACTICE</span>
+      </div>
+      <div class="q-header-right">
+        <span class="q-instruction">ACCEPT or REJECT?</span>
+      </div>
+    </div>
+    <div class="q-body">
+      <div class="q-scenario-box">
+        <div class="q-scenario-label">SCENARIO</div>
+        <div class="q-scenario">Question text goes here...</div>
+      </div>
+      <div class="q-question">Should this cybersecurity practice be ACCEPTED or REJECTED?</div>
+      <div class="q-answers">
+        <button class="btn q-btn q-btn-accept" onclick="CyberRun.onQuestionAnswer('ACCEPT')">✓ ACCEPT</button>
+        <button class="btn q-btn q-btn-reject" onclick="CyberRun.onQuestionAnswer('REJECT')">✗ REJECT</button>
+      </div>
+    </div>
+    <div class="q-feedback hidden"></div>
+  </div>
+</div>
+
+<!-- ============================================================
+     HARD CYBERSECURITY CHALLENGE (SPECIAL LONG LADDER)
+     ============================================================ -->
+<div id="hardquestion-overlay" class="screen" role="dialog" aria-modal="true" aria-label="Hard Cybersecurity Challenge">
+  <div class="q-backdrop"></div>
+  <div class="question-card hard-card">
+    <div class="q-header">
+      <div class="q-header-left">
+        <span class="q-element-type ladder">🪜 SECURITY CHALLENGE</span>
+      </div>
+      <div class="q-header-right">
+        <span class="q-instruction">CHOOSE THE BEST ACTION</span>
+      </div>
+    </div>
+    <div class="q-body">
+      <div class="q-scenario-box">
+        <div class="q-scenario-label">SCENARIO</div>
+        <div class="q-scenario" id="hard-q-text">Question text goes here...</div>
+      </div>
+      <div class="hard-options" id="hard-q-options"></div>
+      <div class="q-feedback hidden" id="hard-q-feedback"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     ERROR OVERLAY
+     ============================================================ -->
+<div id="error-overlay" class="screen" role="alert" aria-label="Error">
+  <div class="modal-card">
+    <div class="modal-shield" aria-hidden="true">⚠️</div>
+    <div class="modal-title" id="error-title">ERROR</div>
+    <div class="modal-text" id="error-message">Something went wrong.</div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" onclick="CyberRun.closeError()">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     NOTIFICATION TOAST
+     ============================================================ -->
+<div id="notif-toast" class="hidden" role="status" aria-live="polite"></div>
+
+<script src="game.js"></script>
+</body>
+</html>
