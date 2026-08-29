@@ -1686,19 +1686,23 @@ const CyberRun = (() => {
   function drawLadder(fromCell, toCell, ev) {
     const cs = CELL_SIZE;
     const active = activeConnection === fromCell;
-    const p1 = cellToCanvas(fromCell, cs); // lower cell (foot)
-    const p2 = cellToCanvas(toCell, cs);   // higher cell (top)
+    const p1 = cellToCanvas(fromCell, cs); // start cell (bottom)
+    const p2 = cellToCanvas(toCell, cs);   // destination cell (top)
 
-    /* STRICTLY VERTICAL: foot at bottom (p1), top at p2 — same X column. */
-    const xBase = p1.x + (((fromCell * 13) % 7) - 3) * cs * 0.05; // tiny anti-overlap nudge
-    const yBottom = Math.max(p1.y, p2.y);
-    const yTop    = Math.min(p1.y, p2.y);
-    const span    = Math.max(1, yBottom - yTop);
+    const pBottom = p1.y >= p2.y ? p1 : p2;
+    const pTop = p1.y >= p2.y ? p2 : p1;
+
+    const dx = pTop.x - pBottom.x;
+    const dy = pTop.y - pBottom.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const angle = Math.atan2(dy, dx);
+    const perpX = -Math.sin(angle);
+    const perpY = Math.cos(angle);
 
     const halfGap = cs * 0.16;
     const railW = Math.max(2, cs * 0.07) * (active ? 1.3 : 1);
     const rungW = Math.max(1.5, cs * 0.05);
-    const rungCount = Math.max(3, Math.round(span / (cs * 0.38)));
+    const rungCount = Math.max(3, Math.round(len / (cs * 0.38)));
 
     /* Fill start cell — subtle green tint */
     ctx.fillStyle = active ? 'rgba(0,180,80,0.3)' : 'rgba(0,140,60,0.2)';
@@ -1708,35 +1712,44 @@ const CyberRun = (() => {
     ctx.save();
     ctx.lineCap = 'round';
 
+    const r1Start = { x: pBottom.x - perpX * halfGap, y: pBottom.y - perpY * halfGap };
+    const r1End   = { x: pTop.x - perpX * halfGap,    y: pTop.y - perpY * halfGap };
+    const r2Start = { x: pBottom.x + perpX * halfGap, y: pBottom.y + perpX * halfGap };
+    const r2End   = { x: pTop.x + perpX * halfGap,    y: pTop.y + perpY * halfGap };
+
     /* Shadow */
     ctx.strokeStyle = 'rgba(0,0,0,0.25)';
     ctx.lineWidth = railW + 2;
-    ctx.beginPath(); ctx.moveTo(xBase - halfGap + 1, yTop); ctx.lineTo(xBase - halfGap + 1, yBottom); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(xBase + halfGap + 1, yTop); ctx.lineTo(xBase + halfGap + 1, yBottom); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r1Start.x + 1, r1Start.y + 1); ctx.lineTo(r1End.x + 1, r1End.y + 1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r2Start.x + 1, r2Start.y + 1); ctx.lineTo(r2End.x + 1, r2End.y + 1); ctx.stroke();
 
     /* Left rail */
     ctx.strokeStyle = active ? '#22ee66' : '#11aa44';
     ctx.lineWidth = railW;
-    ctx.beginPath(); ctx.moveTo(xBase - halfGap, yTop); ctx.lineTo(xBase - halfGap, yBottom); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r1Start.x, r1Start.y); ctx.lineTo(r1End.x, r1End.y); ctx.stroke();
 
     /* Right rail */
     ctx.strokeStyle = active ? '#11cc55' : '#009933';
-    ctx.beginPath(); ctx.moveTo(xBase + halfGap, yTop); ctx.lineTo(xBase + halfGap, yBottom); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r2Start.x, r2Start.y); ctx.lineTo(r2End.x, r2End.y); ctx.stroke();
 
-    /* Rungs — horizontal, between the two vertical rails */
+    /* Rungs */
     ctx.strokeStyle = active ? '#44ff88' : '#22bb55';
     ctx.lineWidth = rungW;
     for (let i = 0; i <= rungCount; i++) {
-      const ry = yTop + span * (i / rungCount);
-      ctx.beginPath(); ctx.moveTo(xBase - halfGap, ry); ctx.lineTo(xBase + halfGap, ry); ctx.stroke();
+      const t = i / rungCount;
+      const rx1 = r1Start.x + (r1End.x - r1Start.x) * t;
+      const ry1 = r1Start.y + (r1End.y - r1Start.y) * t;
+      const rx2 = r2Start.x + (r2End.x - r2Start.x) * t;
+      const ry2 = r2Start.y + (r2End.y - r2Start.y) * t;
+      ctx.beginPath(); ctx.moveTo(rx1, ry1); ctx.lineTo(rx2, ry2); ctx.stroke();
     }
 
-    /* Caps at top and bottom */
+    /* Caps */
     ctx.fillStyle = active ? '#33ee77' : '#22bb55';
-    ctx.beginPath(); ctx.arc(xBase - halfGap, yTop, railW * 0.6, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(xBase + halfGap, yTop, railW * 0.6, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(xBase - halfGap, yBottom, railW * 0.6, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(xBase + halfGap, yBottom, railW * 0.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r1Start.x, r1Start.y, railW * 0.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r2Start.x, r2Start.y, railW * 0.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r1End.x, r1End.y, railW * 0.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r2End.x, r2End.y, railW * 0.6, 0, Math.PI * 2); ctx.fill();
 
     ctx.restore();
   }
@@ -1744,15 +1757,15 @@ const CyberRun = (() => {
   function drawSnake(fromCell, toCell, ev) {
     const cs = CELL_SIZE;
     const active = activeConnection === fromCell;
-    const p1 = cellToCanvas(fromCell, cs); // head cell (higher number, top)
-    const p2 = cellToCanvas(toCell, cs);   // tail cell (lower number, bottom)
+    const p1 = cellToCanvas(fromCell, cs); // head cell (start cell)
+    const p2 = cellToCanvas(toCell, cs);   // tail cell (dest cell)
 
-    /* STRICTLY VERTICAL: head at top (p1), tail at bottom (p2) — same X column.
-       Only a small natural left/right wiggle is allowed, overall direction stays vertical. */
-    const xBase = p1.x + (((fromCell * 17) % 7) - 3) * cs * 0.05; // tiny anti-overlap nudge
-    const yTop = Math.min(p1.y, p2.y);
-    const yBottom = Math.max(p1.y, p2.y);
-    const span = Math.max(1, yBottom - yTop);
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const angle = Math.atan2(dy, dx);
+    const perpX = -Math.sin(angle);
+    const perpY = Math.cos(angle);
 
     const bodyW = Math.max(3, cs * 0.09) * (active ? 1.3 : 1);
     const headR = Math.max(3.5, cs * 0.11);
@@ -1763,28 +1776,29 @@ const CyberRun = (() => {
     roundRect(ctx, p1.x - cs / 2 + 1, p1.y - cs / 2 + 1, cs - 2, cs - 2, 3);
     ctx.fill();
 
-    /* Build vertical body (gentle wiggle, overall direction stays vertical) */
+    /* Build wavy body along vector from p1 to p2 */
     const segments = 36;
     const pts = [];
     for (let i = 0; i <= segments; i++) {
       const t = i / segments;
-      const ly = yTop + span * t;
+      const lx = p1.x + dx * t;
+      const ly = p1.y + dy * t;
       const off = Math.sin(t * Math.PI * 3) * waveAmp * (1 - Math.abs(t - 0.5) * 0.4);
-      pts.push({ x: xBase + off, y: ly });
+      pts.push({ x: lx + perpX * off, y: ly + perpY * off });
     }
 
+    ctx.save();
     /* Shadow */
     ctx.beginPath();
     ctx.moveTo(pts[0].x + 1, pts[0].y + 1);
     for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x + 1, pts[i].y + 1);
-    ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
     ctx.lineWidth = bodyW + 2;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.setLineDash([]);
     ctx.stroke();
 
-    /* Body — smooth curve */
+    /* Body */
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
     for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
@@ -1800,7 +1814,7 @@ const CyberRun = (() => {
     ctx.lineWidth = bodyW * 0.4;
     ctx.stroke();
 
-    /* Head — larger circle at the TOP (start cell) */
+    /* Head at p1 */
     ctx.beginPath();
     ctx.arc(pts[0].x, pts[0].y, headR, 0, Math.PI * 2);
     ctx.fillStyle = active ? '#ff4466' : '#dd3355';
@@ -1809,12 +1823,13 @@ const CyberRun = (() => {
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    /* Eyes — facing down toward the tail (head is at top) */
+    /* Eyes */
     const eyeR = Math.max(1.2, cs * 0.02);
-    const perpX = 1, perpY = 0;   // sideways (left/right)
-    const fwdX = 0, fwdY = 1;     // forward (down the body)
     const eyeOff = headR * 0.45;
     const eyeFwd = headR * 0.25;
+    const fwdX = Math.cos(angle);
+    const fwdY = Math.sin(angle);
+
     ctx.fillStyle = '#fff';
     ctx.beginPath();
     ctx.arc(pts[0].x + perpX * eyeOff + fwdX * eyeFwd, pts[0].y + perpY * eyeOff + fwdY * eyeFwd, eyeR, 0, Math.PI * 2);
@@ -1822,45 +1837,26 @@ const CyberRun = (() => {
     ctx.beginPath();
     ctx.arc(pts[0].x - perpX * eyeOff + fwdX * eyeFwd, pts[0].y - perpY * eyeOff + fwdY * eyeFwd, eyeR, 0, Math.PI * 2);
     ctx.fill();
-    /* Pupils */
-    ctx.fillStyle = '#111';
+
+    ctx.fillStyle = '#000';
     ctx.beginPath();
-    ctx.arc(pts[0].x + perpX * eyeOff + fwdX * eyeFwd * 1.2, pts[0].y + perpY * eyeOff + fwdY * eyeFwd * 1.2, eyeR * 0.5, 0, Math.PI * 2);
+    ctx.arc(pts[0].x + perpX * eyeOff + fwdX * (eyeFwd + 0.5), pts[0].y + perpY * eyeOff + fwdY * (eyeFwd + 0.5), eyeR * 0.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(pts[0].x - perpX * eyeOff + fwdX * eyeFwd * 1.2, pts[0].y - perpY * eyeOff + fwdY * eyeFwd * 1.2, eyeR * 0.5, 0, Math.PI * 2);
+    ctx.arc(pts[0].x - perpX * eyeOff + fwdX * (eyeFwd + 0.5), pts[0].y - perpY * eyeOff + fwdY * (eyeFwd + 0.5), eyeR * 0.5, 0, Math.PI * 2);
     ctx.fill();
 
-    /* Tongue — small forked line pointing DOWN from the head */
+    /* Tongue */
     const tongueLen = headR * 1.2;
     ctx.strokeStyle = active ? '#ff2244' : '#cc1133';
     ctx.lineWidth = Math.max(0.8, bodyW * 0.12);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y + headR);
-    ctx.lineTo(pts[0].x, pts[0].y + headR + tongueLen);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y + headR + tongueLen);
-    ctx.lineTo(pts[0].x + tongueLen * 0.4, pts[0].y + headR + tongueLen + tongueLen * 0.4);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y + headR + tongueLen);
-    ctx.lineTo(pts[0].x - tongueLen * 0.4, pts[0].y + headR + tongueLen + tongueLen * 0.4);
+    ctx.moveTo(pts[0].x, pts[0].y + fwdY * headR);
+    ctx.lineTo(pts[0].x + fwdX * (headR + tongueLen), pts[0].y + fwdY * (headR + tongueLen));
     ctx.stroke();
 
-    /* Tail — thin tapering line */
-    const last = pts[pts.length - 1];
-    const prev = pts[pts.length - 2];
-    const tailAngle = Math.atan2(last.y - prev.y, last.x - prev.x);
-    const tailLen = bodyW * 2;
-    ctx.beginPath();
-    ctx.moveTo(last.x, last.y);
-    ctx.lineTo(last.x + Math.cos(tailAngle) * tailLen, last.y + Math.sin(tailAngle) * tailLen);
-    ctx.strokeStyle = active ? '#bb2244' : '#991133';
-    ctx.lineWidth = Math.max(1, bodyW * 0.3);
-    ctx.lineCap = 'round';
-    ctx.stroke();
+    ctx.restore();
   }
 
   function drawGlowDot(x, y, color, r) {
@@ -3470,6 +3466,52 @@ const CyberRun = (() => {
     el.textContent = status === 'connected' ? '● CONNECTED' : status === 'connecting' ? '● CONNECTING...' : '● DISCONNECTED';
   }
 
+  function normalizeEvent(ev) {
+    if (!ev) return null;
+    const startCell = ev.startCell || ev.from || ev.start;
+    const destCell = ev.destCell || ev.to || ev.end || ev.dest;
+    const rawType = ev.eventType || ev.type || '';
+    const isLadder = rawType === 'GOOD_LADDER' || rawType === 'LADDER' || rawType === 'GOOD' || destCell > startCell;
+    return {
+      ...ev,
+      startCell: Number(startCell),
+      destCell: Number(destCell),
+      eventType: isLadder ? 'GOOD_LADDER' : 'BAD_SNAKE'
+    };
+  }
+
+  function syncMultiplayerState(roomState) {
+    if (!roomState) return;
+    mp.roomState = roomState;
+    mp.players = roomState.players || [];
+    mp.currentTurn = typeof roomState.currentTurn === 'number' ? roomState.currentTurn : 0;
+
+    const currentTurnPlayer = mp.players[mp.currentTurn];
+    const currentId = (typeof roomState.currentPlayer === 'string')
+      ? roomState.currentPlayer
+      : (roomState.currentPlayer?.id || currentTurnPlayer?.id);
+
+    mp.isYourTurn = Boolean(currentId && currentId === mp.playerId);
+
+    if (roomState.board && roomState.board.events) {
+      mp.boardEvents = roomState.board.events.map(normalizeEvent);
+      activeBoardEvents = mp.boardEvents;
+      eventMap.clear();
+      activeBoardEvents.forEach(ev => eventMap.set(ev.startCell, ev));
+    }
+
+    if (typeof console !== 'undefined' && console.log) {
+      console.log('[MP STATE SYNC]', {
+        roomCode: mp.roomCode,
+        currentTurn: mp.currentTurn,
+        currentTurnPlayer: currentTurnPlayer?.name,
+        mpPlayerId: mp.playerId,
+        isYourTurn: mp.isYourTurn,
+        eventCount: activeBoardEvents ? activeBoardEvents.length : 0
+      });
+    }
+  }
+
   /* ============================================================
      MULTIPLAYER — SERVER MESSAGE HANDLERS
      ============================================================ */
@@ -3479,11 +3521,8 @@ const CyberRun = (() => {
         mp.roomCode = msg.roomCode;
         mp.playerId = msg.playerId;
         mp.isHost = true;
-        mp.roomState = msg.state;
-        mp.players = msg.state.players;
-        mp.boardEvents = msg.state.board.events;
         mp.isMultiplayer = true;
-        updateEventMapFromServer(msg.state.board.events);
+        syncMultiplayerState(msg.state);
         showLobby(msg.state);
         break;
 
@@ -3491,23 +3530,17 @@ const CyberRun = (() => {
         mp.roomCode = msg.roomCode;
         mp.playerId = msg.playerId;
         mp.isHost = false;
-        mp.roomState = msg.state;
-        mp.players = msg.state.players;
-        mp.boardEvents = msg.state.board.events;
         mp.isMultiplayer = true;
-        updateEventMapFromServer(msg.state.board.events);
+        syncMultiplayerState(msg.state);
         showLobby(msg.state);
         break;
 
       case 'ROOM_RECONNECTED':
         mp.roomCode = msg.roomCode;
         mp.playerId = msg.playerId;
-        mp.roomState = msg.state;
-        mp.players = msg.state.players;
         mp.isHost = msg.state.hostId === mp.playerId;
         mp.isMultiplayer = true;
-        mp.boardEvents = msg.state.board.events;
-        updateEventMapFromServer(msg.state.board.events);
+        syncMultiplayerState(msg.state);
 
         if (state.running) {
           updateMultiplayerPlayerPanel();
@@ -3520,15 +3553,13 @@ const CyberRun = (() => {
         break;
 
       case 'PLAYER_JOINED':
-        mp.roomState = msg.state;
-        mp.players = msg.state.players;
+        syncMultiplayerState(msg.state);
         updateLobbyPlayers(msg.state);
         showToast(msg.player.name + ' JOINED THE GAME', 'info', 2500);
         break;
 
       case 'PLAYER_RECONNECTED':
-        mp.roomState = msg.state;
-        mp.players = msg.state.players;
+        syncMultiplayerState(msg.state);
         if (state.running) {
           updateMultiplayerPlayerPanel();
           renderBoard();
@@ -3539,8 +3570,7 @@ const CyberRun = (() => {
         break;
 
       case 'PLAYER_DISCONNECTED':
-        mp.roomState = msg.state;
-        mp.players = msg.state.players;
+        syncMultiplayerState(msg.state);
         if (state.running) {
           updateMultiplayerPlayerPanel();
           renderBoard();
@@ -3551,8 +3581,7 @@ const CyberRun = (() => {
         break;
 
       case 'PLAYER_LEFT':
-        mp.roomState = msg.state;
-        mp.players = msg.state.players;
+        syncMultiplayerState(msg.state);
         updateLobbyPlayers(msg.state);
         if (state.running) {
           updateMultiplayerPlayerPanel();
@@ -3562,23 +3591,19 @@ const CyberRun = (() => {
         break;
 
       case 'GAME_STARTED':
-        mp.roomState = msg.state;
-        mp.players = msg.state.players;
-        mp.currentTurn = msg.state.currentTurn;
-        mp.boardEvents = msg.state.board.events;
-        updateEventMapFromServer(msg.state.board.events);
+        syncMultiplayerState(msg.state);
+        console.log('[MP GAME STARTED]', { roomCode: mp.roomCode, isYourTurn: mp.isYourTurn, events: mp.boardEvents.length });
         beginMultiplayerGame(msg.state);
         break;
 
       case 'DICE_ROLLED':
+        console.log('[MP DICE ROLL]', { playerId: msg.playerId, dice: msg.dice, result: msg.result });
         handleMultiplayerDiceRoll(msg);
         break;
 
       case 'TURN_CHANGED':
-        mp.roomState = msg.state;
-        mp.players = msg.state.players;
-        mp.currentTurn = msg.state.currentTurn;
-        mp.isYourTurn = msg.state.currentPlayer?.id === mp.playerId;
+        syncMultiplayerState(msg.state);
+        console.log('[MP TURN UPDATE]', { turn: mp.currentTurn, isYourTurn: mp.isYourTurn });
         updateTurnIndicator();
         updateMultiplayerPlayerPanel();
         enableMultiplayerRoll();
@@ -3589,11 +3614,7 @@ const CyberRun = (() => {
         break;
 
       case 'NEW_GAME':
-        mp.roomState = msg.state;
-        mp.players = msg.state.players;
-        mp.boardEvents = msg.state.board.events;
-        mp.currentTurn = 0;
-        updateEventMapFromServer(msg.state.board.events);
+        syncMultiplayerState(msg.state);
         showLobby(msg.state);
         break;
 

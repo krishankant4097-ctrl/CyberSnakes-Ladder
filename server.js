@@ -384,11 +384,17 @@ function broadcastToAll(room, type, data) {
    GAME STATE SERIALIZATION
    ============================================================ */
 function getRoomState(room) {
+  const currentTurnPlayer = room.players[room.currentTurn];
   return {
     code: room.code,
     gameState: room.gameState,
     hostId: room.hostId,
     currentTurn: room.currentTurn,
+    currentPlayer: currentTurnPlayer ? {
+      id: currentTurnPlayer.id,
+      name: currentTurnPlayer.name,
+      slot: currentTurnPlayer.slot
+    } : null,
     board: room.board,
     players: room.players.map(p => ({
       id: p.id,
