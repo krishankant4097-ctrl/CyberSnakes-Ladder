@@ -942,7 +942,8 @@ const CyberRun = (() => {
       settings:'settings-screen',
       about:   'about-screen',
       error:   'error-screen',
-      loading: 'loading-overlay'
+      loading: 'loading-overlay',
+      lobby:   'lobby-screen'
     };
     document.getElementById(map[name]).classList.add('active');
     if (name !== 'landing') {
